@@ -63,6 +63,29 @@ async def startup():
     start_scanners()
 
 
+_helius_check_cache = {"ok": None, "at": 0.0}
+
+
+async def _helius_key_ok():
+    """True when the configured HELIUS_API_KEY is accepted by the Helius API."""
+    import time as _time
+    from app.sources import helius as helius_mod
+    if not helius_mod.KEY:
+        return None
+    now = _time.monotonic()
+    if _helius_check_cache["ok"] is not None and now - _helius_check_cache["at"] < 600:
+        return _helius_check_cache["ok"]
+    try:
+        r = await helius_mod.client.get(
+            f"{helius_mod.BASE}/addresses/So11111111111111111111111111111111111111112/transactions",
+            params={"api-key": helius_mod.KEY, "limit": 1})
+        ok = bool(r and r.status_code == 200)
+    except Exception:
+        ok = False
+    _helius_check_cache.update(ok=ok, at=now)
+    return ok
+
+
 @app.get("/health")
 async def health():
     loops = scanner_health()
@@ -76,7 +99,8 @@ async def health():
         "wallets": wallets, "tokens": tokens,
         "loops": loops,
         "last_log": last_log.message if last_log else None,
-        "helius": provider.helius_enabled(), "x_api": social.configured(),
+        "helius": provider.helius_enabled(), "helius_key_ok": await _helius_key_ok(),
+        "x_api": social.configured(),
     }
 
 
