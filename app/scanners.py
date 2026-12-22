@@ -147,6 +147,7 @@ async def job_wallet_monitor():
                 known_classes[addr] = w.classification
     new_txs = 0
     for addr in batch:
+        seen_tokens = set()
         try:
             swaps = await __import__("app.sources.provider", fromlist=["fetch_wallet_swaps"]).fetch_wallet_swaps(addr, limit=10)
         except Exception as exc:
@@ -165,11 +166,13 @@ async def job_wallet_monitor():
                                         ts=s["ts"], tx_hash=s.get("sig"),
                                         wallet_class=known_classes.get(addr), source="live"))
                 new_txs += 1
-                tok = session.get(Token, s["mint"])
-                if not tok:
-                    session.add(Token(address=s["mint"], status="monitoring",
-                                      discovered_via=f"wallet_monitor:{addr[:8]}"))
-                    event("token_found", token=s["mint"], note=f"tracked wallet buy {addr[:8]}")
+                if s["mint"] not in seen_tokens:
+                    seen_tokens.add(s["mint"])
+                    tok = session.get(Token, s["mint"])
+                    if not tok:
+                        session.add(Token(address=s["mint"], status="monitoring",
+                                          discovered_via=f"wallet_monitor:{addr[:8]}"))
+                        event("token_found", token=s["mint"], note=f"tracked wallet buy {addr[:8]}")
                 if w:
                     w.last_activity = s["ts"] or utcnow()
             session.commit()

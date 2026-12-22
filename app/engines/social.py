@@ -52,6 +52,7 @@ async def scan():
         except Exception as exc:
             log_.warning("x scan error: %s", exc)
     with SessionLocal() as session:
+        seen_tokens = set()
         for item in found:
             exists = session.query(SocialItem).filter(SocialItem.url == str(item["url"]),
                                                       SocialItem.token == item["token"]).first()
@@ -60,10 +61,12 @@ async def scan():
             session.add(SocialItem(source="x", kind="trending_token", token=item["token"],
                                    text=item["text"], url=str(item["url"]),
                                    metrics=item["metrics"], social_score=_score(item)))
-            tok = session.get(Token, item["token"])
-            if not tok:
-                session.add(Token(address=item["token"], name=None, ticker=None,
-                                  status="monitoring", discovered_via=f"twitter_x:{item['keyword']}"))
+            if item["token"] not in seen_tokens:
+                seen_tokens.add(item["token"])
+                tok = session.get(Token, item["token"])
+                if not tok:
+                    session.add(Token(address=item["token"], name=None, ticker=None,
+                                      status="monitoring", discovered_via=f"twitter_x:{item['keyword']}"))
                 event("token_found", token=item["token"], note="twitter_x")
     if found:
         log("social", f"x scan: {len(found)} candidate tokens from {len(keywords)} keywords")
