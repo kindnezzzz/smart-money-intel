@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Smart Money Intelligence{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><span class="dot"></span>Smart Money Intel</div>
+    <nav>
+      <a href="/" class="{{ 'active' if request.url.path == '/' }}">Overview</a>
+      <a href="/wallets" class="{{ 'active' if request.url.path.startswith('/wallets') }}">Wallets</a>
+      <a href="/tokens" class="{{ 'active' if request.url.path.startswith('/tokens') }}">Tokens</a>
+      <a href="/transactions" class="{{ 'active' if request.url.path.startswith('/transactions') }}">Transactions</a>
+      <a href="/accumulation" class="{{ 'active' if request.url.path.startswith('/accumulation') }}">Accumulation</a>
+      <a href="/signals" class="{{ 'active' if request.url.path.startswith('/signals') }}">Signals &amp; Paper</a>
+      <a href="/discovery" class="{{ 'active' if request.url.path.startswith('/discovery') }}">Discovery</a>
+      <a href="/social" class="{{ 'active' if request.url.path.startswith('/social') }}">Social (X)</a>
+      <a href="/logs" class="{{ 'active' if request.url.path.startswith('/logs') }}">System Logs</a>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="live-dot"></span> Scanner running
+    </div>
+  </aside>
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

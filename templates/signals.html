@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Signals &amp; Paper Trading</h1></div>
+<div class="card">
+  <h2>Trading signals</h2>
+  <table>
+    <thead><tr><th>When</th><th>Token</th><th>Wallets (A/B)</th><th>Volume</th><th>Score</th><th>Price</th><th>Mcap</th><th>Selling started</th><th>Outcome</th></tr></thead>
+    <tbody>
+    {% for s in sigs %}
+    <tr><td>{{ age(s.created_at) }}</td>
+        <td><a href="/tokens/{{ s.token }}" class="mono">{{ s.token_ticker or short(s.token,4) }}</a></td>
+        <td>{{ s.wallets_involved }} ({{ s.tier_a_count }}/{{ s.tier_b_count }})</td>
+        <td>{{ '${:,.0f}'.format(s.combined_buy_usd or 0) }}</td><td>{{ s.score }}</td>
+        <td>{{ '${:.8f}'.format(s.price_usd) if s.price_usd else '—' }}</td>
+        <td>{{ '${:,.0f}'.format(s.market_cap_usd) if s.market_cap_usd else '—' }}</td>
+        <td>{{ 'yes' if s.selling_started else 'no' }}</td>
+        <td><span class="badge {{ 'badge-buy' if s.outcome=='win' else 'badge-sell' if s.outcome=='loss' else 'badge-n' }}">{{ s.outcome or 'open' }}</span></td></tr>
+    {% else %}<tr><td colspan="9" class="empty">No signals yet. Alerts fire when {{ config_min_wallets | default('3') }}+ independent qualified wallets buy the same token inside the window.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="card">
+  <h2>Paper trades</h2>
+  <table>
+    <thead><tr><th>Opened</th><th>Token</th><th>Size</th><th>Entry</th><th>Exit</th><th>Exit reason</th><th>PnL</th></tr></thead>
+    <tbody>
+    {% for t in trades %}
+    <tr><td>{{ age(t.entry_ts) }}</td><td><a class="mono" href="/tokens/{{ t.token }}">{{ short(t.token,4) }}</a></td>
+        <td>${{ '%.0f'|format(t.size_usd or 0) }}</td><td class="mono">{{ '%.8f'|format(t.entry_price or 0) }}</td>
+        <td class="mono">{% if t.exit_price %}{{ '%.8f'|format(t.exit_price) }}{% else %}open{% endif %}</td>
+        <td>{{ t.exit_reason or '—' }}</td>
+        <td class="{{ 'pos' if (t.pnl_usd or 0) > 0 else 'neg' if t.exit_price else '' }}">{% if t.exit_price %}${{ '%.2f'|format(t.pnl_usd or 0) }} ({{ '%.1f'|format(t.pnl_pct or 0) }}%){% else %}—{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No paper trades yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Open {{ paper.open }} · closed {{ paper.closed }} · {{ paper.wins }}W/{{ paper.losses }}L · total PnL ${{ paper.total_pnl }}</p>
+</div>
+{% endblock %}

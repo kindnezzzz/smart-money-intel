@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1 class="mono">{{ short(w.address, 6) }}</h1>
+<span class="badge {{ 'badge-a' if w.classification=='tier_a' else 'badge-b' if w.classification=='tier_b' else 'badge-c' if w.classification=='tier_c' else 'badge-rej' if w.classification=='rejected' else 'badge-n' }}">{{ (w.classification or 'pending').replace('_',' ').upper() }}</span></div>
+
+<div class="grid-2">
+<div class="card">
+  <h2>Wallet score {{ w.score }} / 100</h2>
+  <div class="bars">
+    {% for label, v in [('7d score', w.score_7d), ('14d score', w.score_14d), ('30d score', w.score_30d), ('Early entry', w.early_entry_score * 100), ('Exit quality', w.exit_score * 100)] %}
+    <div class="bar-row"><span>{{ label }}</span><div class="bar"><i style="width: {{ v if v is not none else 0 }}%"></i></div><b>{{ '%.0f'|format(v or 0) }}</b></div>
+    {% endfor %}
+  </div>
+</div>
+<div class="card">
+  <h2>Performance</h2>
+  <table>
+    <tr><td></td><td>7d</td><td>14d</td><td>30d</td></tr>
+    <tr><td>Realised PnL</td><td class="{{ 'pos' if w.realized_pnl_7d and w.realized_pnl_7d > 0 else 'neg' }}">{{ '${:,.0f}'.format(w.realized_pnl_7d or 0) }}</td><td class="{{ 'pos' if w.realized_pnl_14d and w.realized_pnl_14d > 0 else 'neg' }}">{{ '${:,.0f}'.format(w.realized_pnl_14d or 0) }}</td><td class="{{ 'pos' if w.realized_pnl_30d and w.realized_pnl_30d > 0 else 'neg' }}">{{ '${:,.0f}'.format(w.realized_pnl_30d or 0) }}</td></tr>
+    <tr><td>Win rate</td><td>{{ '{:.0%}'.format(w.win_rate_7d or 0) }}</td><td>{{ '{:.0%}'.format(w.win_rate_14d or 0) }}</td><td>{{ '{:.0%}'.format(w.win_rate_30d or 0) }}</td></tr>
+    <tr><td>Profit factor</td><td>{{ '%.2f'|format(w.profit_factor_7d or 0) }}</td><td>{{ '%.2f'|format(w.profit_factor_14d or 0) }}</td><td>{{ '%.2f'|format(w.profit_factor_30d or 0) }}</td></tr>
+    <tr><td>Trades</td><td>{{ w.trades_7d }}</td><td>{{ w.trades_14d }}</td><td>{{ w.trades_30d }}</td></tr>
+  </table>
+  <p class="muted">
+    Max drawdown {{ '{:.0%}'.format(w.max_drawdown_pct or 0) }} · avg ROI 30d {{ '{:.0%}'.format(w.avg_roi_30d or 0) }} ·
+    discovered {{ age(w.first_seen) }} via {{ w.source or '?' }} · generation {{ w.generation }}
+    {% if w.parent_wallet %} · from <a class="mono" href="/wallets/{{ w.parent_wallet }}">{{ short(w.parent_wallet) }}</a>{% endif %}
+    {% if w.flags %} · flags: {{ w.flags|join(', ') }}{% endif %}
+  </p>
+</div>
+</div>
+
+<div class="card">
+  <h2>Transaction history</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Token</th><th>Side</th><th>Qty</th><th>SOL</th><th>Tx</th></tr></thead>
+    <tbody>
+    {% for t in txs %}
+    <tr><td>{{ age(t.ts) }}</td><td><a href="/tokens/{{ t.token }}" class="mono">{{ short(t.token, 4) }}</a></td>
+        <td><span class="side {{ t.side }}">{{ t.side.upper() }}</span></td>
+        <td>{{ '{:,.2f}'.format(t.token_amount or 0) }}</td><td>{{ '{:.3f}'.format(t.sol_amount or 0) }}</td>
+        <td><a class="mono muted" href="https://solscan.io/tx/{{ t.tx_hash }}">view</a></td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No stored transactions yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: smart-money-intel
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      # On the free plan there is no persistent disk. For data that survives
+      # restarts, set DATABASE_URL to a free Postgres (e.g. Neon) and the app
+      # will use it automatically. Leave empty to run on SQLite (ephemeral on Render free).
+      - key: DATABASE_URL
+        sync: false
+      - key: DATA_DIR
+        value: /tmp
+      # Optional: free-tier API key from helius.dev makes wallet history ~50x faster
+      - key: HELIUS_API_KEY
+        sync: false
+      # Optional: X API bearer token enables the Twitter/X module
+      - key: X_BEARER_TOKEN
+        sync: false
+      # Optional: Discord/Telegram-style JSON webhook to receive live signal alerts
+      - key: SIGNAL_WEBHOOK_URL
+        sync: false

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Smart Money Intelligence{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ title }}</h1>
+  <form method="get" class="filters">
+    {% if entity in ('wallets','tokens') %}
+    <input type="text" name="search" value="{{ search or '' }}" placeholder="Search {{ 'address' if entity=='wallets' else 'name / ticker / address' }}">
+    {% endif %}
+    {% if entity == 'transactions' %}
+    <select name="side">
+      <option value="">All sides</option>
+      <option value="buy" {{ 'selected' if filters=='buy' }}>Buy</option>
+      <option value="sell" {{ 'selected' if filters=='sell' }}>Sell</option>
+    </select>
+    {% endif %}
+    {% if entity == 'wallets' %}
+    <select name="cls">
+      <option value="">All classes</option>
+      {% for c in ['tier_a','tier_b','tier_c','rejected','pending'] %}
+      <option value="{{ c }}" {{ 'selected' if filters==c }}>{{ c.replace('_',' ').upper() if c.startswith('tier') else c.upper() }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button>Apply</button>
+  </form>
+</div>
+{% if banner %}<div class="banner">{{ banner }}</div>{% endif %}
+{% if entity == 'logs' and loops %}
+<div class="loop-grid">
+  {% for name, s in loops.items() %}
+  <div class="loop {{ 'ok' if s.ok else 'bad' }}">{{ name }} <span>{{ s.age_seconds }}s ago</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="card table-card">
+<table>
+<thead><tr>
+{% for key, label, kind in columns %}<th>{{ label }}</th>{% endfor %}
+</tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+  {% for key, label, kind in columns %}
+  <td>
+    {% if kind == 'wallet' %}<a href="/wallets/{{ getattr(r, key) }}" class="mono">{{ short(getattr(r, key)) }}</a>
+    {% elif kind == 'token' %}
+      {% if key == 'token' %}<a href="/tokens/{{ getattr(r, key) }}" class="mono">{{ getattr(r, 'token_ticker', None) or short(getattr(r, key)) }}</a>
+      {% else %}<a href="/tokens/{{ getattr(r, key) }}" class="mono">{{ getattr(r, 'ticker', None) or short(getattr(r, key)) }}</a>{% endif %}
+    {% elif kind == 'side' %}<span class="side {{ getattr(r, key) }}">{{ getattr(r, key).upper() }}</span>
+    {% elif kind == 'badge' %}
+      {% set v = getattr(r, key) %}
+      <span class="badge {{ 'badge-buy' if v=='buy' else 'badge-sell' if v=='sell' else 'badge-a' if v=='tier_a' else 'badge-b' if v=='tier_b' else 'badge-c' if v=='tier_c' else 'badge-rej' if v in ('rejected','error') else 'badge-n' }}">{{ v.replace('_',' ').upper() if v else '—' }}</span>
+    {% elif kind == 'money' %}{% set v = getattr(r, key) %}{{ '${:,.0f}'.format(v) if v is not none else '—' }}
+    {% elif kind == 'money8' %}{% set v = getattr(r, key) %}{{ '${:.8f}'.format(v) if v is not none else '—' }}
+    {% elif kind == 'pct' %}{% set v = getattr(r, key) %}{{ '{:.1%}'.format(v) if v is not none else '—' }}
+    {% elif kind == 'num' %}{% set v = getattr(r, key) %}{{ '{:,.4g}'.format(v) if v is not none else '—' }}
+    {% elif kind == 'age' %}{{ age(getattr(r, key)) }}
+    {% elif kind == 'logo' %}
+      {% if getattr(r, 'logo', None) %}<img class="tok-logo" src="{{ r.logo }}" alt="">
+      {% else %}<span class="tok-logo fallback">{{ (r.ticker or '?')[:2] }}</span>{% endif %}
+    {% else %}{{ getattr(r, key) or '—' }}
+    {% endif %}
+  </td>
+  {% endfor %}
+</tr>
+{% else %}
+<tr><td colspan="{{ columns|length }}" class="empty">Nothing here yet. The scanners just started; data fills in within the first minutes.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

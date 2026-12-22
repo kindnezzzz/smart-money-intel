@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>Wallet Discovery Engine</h1></div>
+<div class="stat-grid">
+  <div class="stat"><div class="v">{{ stats.total }}</div><div class="l">Total discovered</div></div>
+  <div class="stat"><div class="v">{{ stats.new_today }}</div><div class="l">New today</div></div>
+  <div class="stat"><div class="v">{{ stats.new_week }}</div><div class="l">Last 7 days</div></div>
+  <div class="stat good"><div class="v">{{ stats.qualified }}</div><div class="l">Qualified</div></div>
+  <div class="stat bad"><div class="v">{{ stats.rejected }}</div><div class="l">Rejected</div></div>
+  <div class="stat"><div class="v">{{ stats.pending }}</div><div class="l">Under evaluation</div></div>
+  <div class="stat"><div class="v">{{ stats.generations }}</div><div class="l">Generations</div></div>
+  <div class="stat"><div class="v">{{ stats.tokens_investigated }}</div><div class="l">Tokens investigated</div></div>
+</div>
+<div class="card">
+  <h2>Discovery log</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Event</th><th>Wallet</th><th>Token</th><th>Gen</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for e in events %}
+    <tr><td>{{ age(e.ts) }}</td><td>{{ e.kind }}</td>
+        <td>{% if e.wallet %}<a class="mono" href="/wallets/{{ e.wallet }}">{{ short(e.wallet) }}</a>{% endif %}</td>
+        <td>{% if e.token %}<a class="mono" href="/tokens/{{ e.token }}">{{ short(e.token, 4) }}</a>{% endif %}</td>
+        <td>{{ e.generation if e.generation is not none else '—' }}</td><td class="muted">{{ e.note or '' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No discovery events yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

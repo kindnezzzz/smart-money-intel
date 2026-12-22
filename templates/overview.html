@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><h1>System Overview</h1><span class="sub">live smart-money intelligence on Pump.fun / Solana</span></div>
+<div class="stat-grid">
+  <div class="stat"><div class="v">{{ stats.wallets }}</div><div class="l">Wallets discovered</div></div>
+  <div class="stat"><div class="v">{{ stats.qualified }}</div><div class="l">Qualified wallets</div></div>
+  <div class="stat good"><div class="v">{{ stats.tiers.tier_a }}</div><div class="l">Tier A</div></div>
+  <div class="stat mid"><div class="v">{{ stats.tiers.tier_b }}</div><div class="l">Tier B</div></div>
+  <div class="stat"><div class="v">{{ stats.tiers.tier_c }}</div><div class="l">Observation</div></div>
+  <div class="stat bad"><div class="v">{{ stats.tiers.rejected }}</div><div class="l">Rejected</div></div>
+  <div class="stat"><div class="v">{{ stats.tokens }}</div><div class="l">Tokens discovered</div></div>
+  <div class="stat"><div class="v">{{ stats.tokens_monitored }}</div><div class="l">Tokens monitored</div></div>
+  <div class="stat"><div class="v">{{ stats.txs }}</div><div class="l">Transactions analysed</div></div>
+  <div class="stat"><div class="v">{{ stats.buys }}</div><div class="l">Wallet buys</div></div>
+  <div class="stat"><div class="v">{{ stats.sells }}</div><div class="l">Wallet sells</div></div>
+  <div class="stat"><div class="v">{{ stats.signals }}</div><div class="l">Signals generated</div></div>
+  <div class="stat good"><div class="v">{{ stats.signal_wins }}</div><div class="l">Successful signals</div></div>
+  <div class="stat bad"><div class="v">{{ stats.signal_losses }}</div><div class="l">Unsuccessful signals</div></div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Signals per day</h2>
+    <canvas id="signalChart" height="180"></canvas>
+  </div>
+  <div class="card">
+    <h2>Wallet mix</h2>
+    <canvas id="tierChart" height="180"></canvas>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Recent accumulation alerts</h2>
+    <table>
+      <thead><tr><th>Token</th><th>Wallets</th><th>Score</th><th>When</th></tr></thead>
+      <tbody>
+      {% for s in recent_signals %}
+      <tr><td><a href="/tokens/{{ s.token }}" class="mono">{{ s.token_ticker or short(s.token, 4) }}</a></td>
+          <td>{{ s.wallets_involved }} (A{{ s.tier_a_count }}/B{{ s.tier_b_count }})</td>
+          <td>{{ s.score }}</td><td>{{ age(s.created_at) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No accumulation events yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Hot tokens (smart-money interest)</h2>
+    <table>
+      <thead><tr><th>Token</th><th>SM wallets</th><th>Mcap</th><th>Curve</th></tr></thead>
+      <tbody>
+      {% for t in hot %}
+      <tr><td><a href="/tokens/{{ t.address }}" class="mono">{{ t.ticker or short(t.address,4) }}</a></td>
+          <td>{{ t.qualified_buyers }}</td><td>{{ '${:,.0f}'.format(t.market_cap_usd) if t.market_cap_usd else '—' }}</td>
+          <td>{{ '{:.0%}'.format(t.curve_progress) if t.curve_progress else '—' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">Nothing hot yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Latest tracked transactions</h2>
+    <table>
+      <thead><tr><th>Time</th><th>Wallet</th><th>Token</th><th>Side</th><th>SOL</th></tr></thead>
+      <tbody>
+      {% for t in recent_txs %}
+      <tr><td>{{ age(t.ts) }}</td><td><a href="/wallets/{{ t.wallet }}" class="mono">{{ short(t.wallet) }}</a></td>
+          <td><a href="/tokens/{{ t.token }}" class="mono">{{ short(t.token,4) }}</a></td>
+          <td><span class="side {{ t.side }}">{{ t.side.upper() }}</span></td>
+          <td>{{ '{:.3f}'.format(t.sol_amount or 0) }}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No transactions yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Paper trading &amp; backtests</h2>
+    <div class="mini-stats">
+      <div><span class="v">{{ paper.open }}</span><span class="l">open</span></div>
+      <div><span class="v">{{ paper.closed }}</span><span class="l">closed</span></div>
+      <div class="good"><span class="v">{{ paper.wins }}</span><span class="l">wins</span></div>
+      <div class="bad"><span class="v">{{ paper.losses }}</span><span class="l">losses</span></div>
+      <div><span class="v">${{ paper.total_pnl }}</span><span class="l">total PnL</span></div>
+    </div>
+    <p class="muted">Backtest engine: {{ backtest.signals }} signals evaluated · {{ backtest.wins }}W / {{ backtest.losses }}L / {{ backtest.pending }} pending</p>
+    <h2 style="margin-top:18px">Background loops</h2>
+    <div class="loop-grid">
+      {% for name, s in loops.items() %}
+      <div class="loop {{ 'ok' if s.ok else 'bad' }}">{{ name }} <span>{{ s.age_seconds }}s ago</span></div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<script>
+const sigData = {{ chart | tojson }};
+new Chart(document.getElementById('signalChart'), {
+  type: 'line',
+  data: { labels: sigData.map(r => r[0]), datasets: [{ label: 'Signals', data: sigData.map(r => r[1]),
+    borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.12)', tension: .35, fill: true }]},
+  options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b' } }, y: { ticks: { color: '#64748b' }, beginAtZero: true } } }
+});
+new Chart(document.getElementById('tierChart'), {
+  type: 'doughnut',
+  data: { labels: ['Tier A','Tier B','Observation','Rejected','Pending'],
+    datasets: [{ data: [{{ stats.tiers.tier_a }}, {{ stats.tiers.tier_b }}, {{ stats.tiers.tier_c }}, {{ stats.tiers.rejected }}, {{ stats.tiers.pending }}],
+    backgroundColor: ['#22c55e','#eab308','#38bdf8','#ef4444','#475569'] }]},
+  options: { plugins: { legend: { labels: { color: '#94a3b8' } } }, cutout: '62%' }
+});
+</script>
+{% endblock %}

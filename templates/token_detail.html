@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  {% if t.logo %}<img class="tok-logo lg" src="{{ t.logo }}" alt="">{% endif %}
+  <h1>{{ t.ticker or short(t.address, 4) }}</h1>
+  <span class="badge badge-n">{{ (t.status or 'monitoring').upper() }}</span>
+</div>
+<div class="stat-grid">
+  <div class="stat"><div class="v">{{ '${:.8f}'.format(t.price_usd) if t.price_usd else '—' }}</div><div class="l">Price</div></div>
+  <div class="stat"><div class="v">{{ '${:,.0f}'.format(t.market_cap_usd) if t.market_cap_usd else '—' }}</div><div class="l">Market cap</div></div>
+  <div class="stat"><div class="v">{{ '${:,.0f}'.format(t.liquidity_usd) if t.liquidity_usd else '—' }}</div><div class="l">Liquidity</div></div>
+  <div class="stat"><div class="v">{{ '{:.0%}'.format(t.curve_progress) if t.curve_progress else '—' }}</div><div class="l">Bonding curve</div></div>
+  <div class="stat"><div class="v">{{ t.qualified_buyers }}</div><div class="l">SM wallets buying</div></div>
+  <div class="stat"><div class="v">{{ age(t.discovered_at) }}</div><div class="l">Discovered {{ t.discovered_via or '' }}</div></div>
+</div>
+<p class="muted mono">{{ t.address }} · <a href="https://solscan.io/token/{{ t.address }}">solscan</a> · <a href="https://dexscreener.com/solana/{{ t.pool_address or t.address }}">dexscreener</a></p>
+<div class="card">
+  <h2>Accumulation signals for this token</h2>
+  <table>
+    <thead><tr><th>When</th><th>Wallets</th><th>Tier A/B</th><th>Volume</th><th>Score</th><th>Outcome</th></tr></thead>
+    <tbody>
+    {% for s in sigs %}
+    <tr><td>{{ age(s.created_at) }}</td><td>{{ s.wallets_involved }}</td><td>{{ s.tier_a_count }}/{{ s.tier_b_count }}</td>
+        <td>{{ '${:,.0f}'.format(s.combined_buy_usd or 0) }}</td><td>{{ s.score }}</td><td>{{ s.outcome or 'open' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No signals on this token yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="card">
+  <h2>Tracked-wallet transactions</h2>
+  <table>
+    <thead><tr><th>Time</th><th>Wallet</th><th>Side</th><th>Qty</th><th>SOL</th></tr></thead>
+    <tbody>
+    {% for x in txs %}
+    <tr><td>{{ age(x.ts) }}</td><td><a class="mono" href="/wallets/{{ x.wallet }}">{{ short(x.wallet) }}</a></td>
+        <td><span class="side {{ x.side }}">{{ x.side.upper() }}</span></td>
+        <td>{{ '{:,.2f}'.format(x.token_amount or 0) }}</td><td>{{ '{:.3f}'.format(x.sol_amount or 0) }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No tracked transactions yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
