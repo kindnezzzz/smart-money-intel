@@ -10,25 +10,32 @@
 <body>
 <div class="layout">
   <aside class="sidebar">
-    <div class="brand"><span class="dot"></span>Smart Money Intel</div>
+    <div class="brand"><span class="logo-ring">S</span></div>
     <nav>
-      <a href="/" class="{{ 'active' if request.url.path == '/' }}">Overview</a>
-      <a href="/wallets" class="{{ 'active' if request.url.path.startswith('/wallets') }}">Wallets</a>
-      <a href="/tokens" class="{{ 'active' if request.url.path.startswith('/tokens') }}">Tokens</a>
-      <a href="/transactions" class="{{ 'active' if request.url.path.startswith('/transactions') }}">Transactions</a>
-      <a href="/accumulation" class="{{ 'active' if request.url.path.startswith('/accumulation') }}">Accumulation</a>
-      <a href="/signals" class="{{ 'active' if request.url.path.startswith('/signals') }}">Signals &amp; Paper</a>
-      <a href="/discovery" class="{{ 'active' if request.url.path.startswith('/discovery') }}">Discovery</a>
-      <a href="/social" class="{{ 'active' if request.url.path.startswith('/social') }}">Social (X)</a>
-      <a href="/logs" class="{{ 'active' if request.url.path.startswith('/logs') }}">System Logs</a>
+      <a href="/" class="{{ 'active' if request.url.path == '/' }}" title="Overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Overview</span></a>
+      <a href="/wallets" class="{{ 'active' if request.url.path.startswith('/wallets') }}" title="Wallets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10h19"/><circle cx="17.5" cy="14.5" r="1.3"/></svg><span>Wallets</span></a>
+      <a href="/tokens" class="{{ 'active' if request.url.path.startswith('/tokens') }}" title="Tokens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 9.5h7M8.5 14.5h7M12 7v10"/></svg><span>Tokens</span></a>
+      <a href="/transactions" class="{{ 'active' if request.url.path.startswith('/transactions') }}" title="Transactions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><span>Transactions</span></a>
+      <a href="/accumulation" class="{{ 'active' if request.url.path.startswith('/accumulation') }}" title="Accumulation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V12M10 20V8M15 20v-6M20 20V5"/></svg><span>Accumulation</span></a>
+      <a href="/signals" class="{{ 'active' if request.url.path.startswith('/signals') }}" title="Signals and Paper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4.5 13.5H11l-1 8.5 9-12h-6.5z"/></svg><span>Signals &amp; Paper</span></a>
+      <a href="/discovery" class="{{ 'active' if request.url.path.startswith('/discovery') }}" title="Discovery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>Discovery</span></a>
+      <a href="/social" class="{{ 'active' if request.url.path.startswith('/social') }}" title="Social"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span>Social (X)</span></a>
+      <a href="/logs" class="{{ 'active' if request.url.path.startswith('/logs') }}" title="System Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 4h11l3 3v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M9 12h6M9 16h6"/></svg><span>System Logs</span></a>
     </nav>
-    <div class="sidebar-footer">
-      <span class="live-dot"></span> Scanner running
-    </div>
+    <div class="sidebar-footer"><span class="live-dot"></span></div>
   </aside>
-  <main class="content">
-    {% block content %}{% endblock %}
-  </main>
+  <div class="main-col">
+    <header class="topbar">
+      <div class="brand-name">Smart Money Intel<span class="live-chip"><span class="live-dot"></span>LIVE</span></div>
+      <form class="top-search" action="/tokens" method="get">
+        <input type="text" name="search" placeholder="Search tokens by name, ticker or address...">
+      </form>
+      <div class="top-right"><span class="net-chip">&#9678; Solana Mainnet</span></div>
+    </header>
+    <main class="content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </div>
 </body>
 </html>

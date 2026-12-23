@@ -93,18 +93,23 @@
 </div>
 <script>
 const sigData = {{ chart | tojson }};
+const sigCtx = document.getElementById('signalChart').getContext('2d');
+const lineGrad = sigCtx.createLinearGradient(0, 0, sigCtx.canvas.width || 600, 0);
+lineGrad.addColorStop(0, '#a855f7'); lineGrad.addColorStop(1, '#22d3ee');
+const fillGrad = sigCtx.createLinearGradient(0, 0, 0, 200);
+fillGrad.addColorStop(0, 'rgba(168,85,247,.28)'); fillGrad.addColorStop(1, 'rgba(34,211,238,.03)');
 new Chart(document.getElementById('signalChart'), {
   type: 'line',
   data: { labels: sigData.map(r => r[0]), datasets: [{ label: 'Signals', data: sigData.map(r => r[1]),
-    borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,.12)', tension: .35, fill: true }]},
-  options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#64748b' } }, y: { ticks: { color: '#64748b' }, beginAtZero: true } } }
+    borderColor: lineGrad, backgroundColor: fillGrad, tension: .35, fill: true, borderWidth: 2.5 }]},
+  options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8a93b8' }, grid: { color: 'rgba(124,140,255,.08)' } }, y: { ticks: { color: '#8a93b8' }, beginAtZero: true, grid: { color: 'rgba(124,140,255,.08)' } } } }
 });
 new Chart(document.getElementById('tierChart'), {
   type: 'doughnut',
   data: { labels: ['Tier A','Tier B','Observation','Rejected','Pending'],
     datasets: [{ data: [{{ stats.tiers.tier_a }}, {{ stats.tiers.tier_b }}, {{ stats.tiers.tier_c }}, {{ stats.tiers.rejected }}, {{ stats.tiers.pending }}],
-    backgroundColor: ['#22c55e','#eab308','#38bdf8','#ef4444','#475569'] }]},
-  options: { plugins: { legend: { labels: { color: '#94a3b8' } } }, cutout: '62%' }
+    backgroundColor: ['#34d399','#fbbf24','#818cf8','#fb7185','#3d4265'] }]},
+  options: { plugins: { legend: { labels: { color: '#aebcf5' } } }, cutout: '62%' }
 });
 </script>
 {% endblock %}
