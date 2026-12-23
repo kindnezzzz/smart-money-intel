@@ -77,8 +77,9 @@ def parse_swaps(tx, wallet_filter=None, min_lamports=20000):
     sig = tx.get("transaction", {}).get("signatures", [None])[0]
 
     swaps = []
+    WSOL = "So11111111111111111111111111111111111111112"
     for owner, mint in keys:
-        if not owner or owner == mint:
+        if not owner or owner == mint or mint == WSOL:
             continue
         if wallet_filter and owner != wallet_filter:
             continue

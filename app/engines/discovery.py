@@ -107,10 +107,18 @@ def _persist_evaluation(wallet, swaps, sol_price):
                 births[swap["mint"]] = _epoch(tok.created_at)
         now_ts = now().timestamp()
         metrics = scoring.evaluate_wallet(swaps, births, sol_price or 0.0, now_ts)
+        existing = set()
+        for (th, mint, side,) in (session.query(Transaction.tx_hash, Transaction.token, Transaction.side)
+                                  .filter(Transaction.wallet == wallet,
+                                          Transaction.tx_hash.isnot(None)).all()):
+            existing.add((th, mint, side))
         for swap in swaps:
+            sig = swap.get("sig")
+            if sig and (sig, swap["mint"], swap["side"]) in existing:
+                continue
             session.add(Transaction(wallet=wallet, token=swap["mint"], side=swap["side"],
                                     token_amount=swap["token_amount"], sol_amount=swap["sol_amount"],
-                                    ts=swap["ts"], tx_hash=swap.get("sig"),
+                                    ts=swap["ts"], tx_hash=sig,
                                     wallet_class=metrics["classification"], source="history"))
         row.classification = metrics["classification"]
         row.score = metrics["score"]
@@ -207,3 +215,49 @@ def stats():
             "qualified": qualified, "new_today": new_today, "new_week": new_week,
             "generations": gens, "tokens_investigated": tokens_investigated,
             "buyers_identified": buyers_identified}
+
+# ---------------- PnL backfill (one-time rebuild after the swap-parser fix) ----------------
+
+_backfill_status = {"running": False, "done": 0, "total": 0, "started": None, "finished": None,
+                    "errors": 0, "wallets_with_trips": 0}
+
+
+def backfill_status():
+    return dict(_backfill_status)
+
+
+async def backfill_all():
+    """Rebuild every wallet's history with real SOL legs, then rescore."""
+    import time as _time
+    from app.sources import dexscreener as _ds
+    global _backfill_status
+    if _backfill_status["running"]:
+        return _backfill_status
+    _backfill_status.update({"running": True, "done": 0, "total": 0, "errors": 0,
+                             "wallets_with_trips": 0, "started": now().isoformat(),
+                             "finished": None})
+    sol_price = await _ds.sol_price() or 0.0
+    with SessionLocal() as session:
+        addrs = [a for (a,) in session.query(Wallet.address).all()]
+    _backfill_status["total"] = len(addrs)
+    limit = CONFIG["discovery"]["wallet_history_tx_limit"]
+    for i, addr in enumerate(addrs):
+        try:
+            swaps = await provider.fetch_wallet_swaps(addr, limit=limit)
+            with SessionLocal() as session:
+                session.query(Transaction).filter(Transaction.wallet == addr,
+                                                  Transaction.source == "history").delete()
+                session.commit()
+            await asyncio.to_thread(_persist_evaluation, addr, swaps, sol_price)
+            if swaps:
+                _backfill_status["wallets_with_trips"] += 1
+        except Exception as exc:
+            _backfill_status["errors"] += 1
+            log("backfill", f"{addr[:8]}: {exc}", "warn")
+        _backfill_status["done"] = i + 1
+        if (i + 1) % 50 == 0:
+            log("backfill", f"progress {i + 1}/{len(addrs)}")
+    _backfill_status["running"] = False
+    _backfill_status["finished"] = now().isoformat()
+    log("admin", f"backfill complete: {len(addrs)} wallets, {_backfill_status['errors']} errors")
+    return _backfill_status

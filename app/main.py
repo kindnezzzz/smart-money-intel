@@ -255,6 +255,19 @@ async def logs_page(request: Request):
         "rows": rows, "entity": "logs", "filters": "", "search": "", "loops": scanner_health()})
 
 
+@app.post("/admin/backfill")
+async def start_backfill():
+    """One-time rebuild: refetch wallet history with the fixed swap parser and rescore."""
+    import asyncio
+    asyncio.get_event_loop().create_task(discovery.backfill_all())
+    return {"started": True, "status": discovery.backfill_status()}
+
+
+@app.get("/admin/backfill_status")
+async def backfill_status():
+    return discovery.backfill_status()
+
+
 @app.post("/admin/recalculate")
 async def recalculate():
     load_config()
