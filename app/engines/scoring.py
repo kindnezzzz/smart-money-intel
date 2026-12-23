@@ -90,7 +90,7 @@ def window_metrics(trips, now_ts, days, sol_usd):
     pf = (gross_win / gross_loss) if gross_loss > 0 else (4.0 if gross_win > 0 else 0.0)
     pf = min(pf, 10.0)
     rois = [t["roi"] for t in ts]
-    holds = [t["exit_ts"] - (t["entry_ts"] or t["exit_ts"]) for t in ts if t["entry_ts"]]
+    holds = [_epoch(t["exit_ts"]) - _epoch(t["entry_ts"]) for t in ts if t["entry_ts"]]
     mean_roi = statistics.mean(rois)
     stdev_roi = statistics.pstdev(rois) if n > 1 else 0.0
     consistency = max(0.0, 1.0 - (stdev_roi / (abs(mean_roi) + 0.15)))
@@ -177,7 +177,7 @@ def enrich(trips, token_births, sol_usd, now_ts):
     for t in trips:
         birth = token_births.get(t["mint"])
         if birth and t["entry_ts"]:
-            age_at_entry = t["entry_ts"] - birth
+            age_at_entry = _epoch(t["entry_ts"]) - birth
             early_flags.append(1 if age_at_entry <= max(600, 0.05 * max(_epoch(t["exit_ts"]) - birth, 1)) else 0)
         if t["exit_ts"] and t["entry_ts"]:
             exit_flags.append(1 if t["roi"] > -0.10 else 0)
@@ -191,7 +191,7 @@ def evaluate_wallet(swaps, token_births, sol_usd, now_ts):
     metrics = {}
     for days in CONFIG["qualification"]["windows_days"]:
         m = window_metrics(trips, now_ts, days, sol_usd)
-        early, exit_q = enrich([t for t in trips if (t["exit_ts"] or 0) >= now_ts - days * 86400], token_births, sol_usd, now_ts)
+        early, exit_q = enrich([t for t in trips if _epoch(t["exit_ts"]) >= now_ts - days * 86400], token_births, sol_usd, now_ts)
         m["early_entry"], m["exit_quality"] = early, exit_q
         m["_score"] = score_window(m)
         metrics[str(days)] = m
