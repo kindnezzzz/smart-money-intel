@@ -41,16 +41,35 @@ async def register_wallet(wallet, source, parent_wallet=None, parent_token=None,
     return True
 
 
+def _db_pending_candidates(limit):
+    """Wallets waiting for evaluation straight from the DB, oldest first.
+
+    Covers wallets whose queue entries were lost on restart and any backlog
+    the in-memory queue never saw.
+    """
+    with SessionLocal() as session:
+        rows = (session.query(Wallet)
+                .filter(Wallet.evaluation_status.in_(["pending", "failed"]))
+                .order_by(Wallet.last_evaluated.asc().nullsfirst())
+                .limit(limit).all())
+        return [r.address for r in rows]
+
+
 async def evaluate_pending(max_wallets=None):
     d = CONFIG["discovery"]
     max_wallets = max_wallets or d["wallets_evaluated_per_cycle"]
     sol_price = await dexscreener.sol_price()
     evaluated = []
-    for _ in range(max_wallets):
+    candidates = []
+    while len(candidates) < max_wallets:
         try:
-            wallet = _eval_queue.get_nowait()
+            candidates.append(_eval_queue.get_nowait())
         except asyncio.QueueEmpty:
             break
+    if len(candidates) < max_wallets:
+        candidates += [w for w in _db_pending_candidates(max_wallets - len(candidates))
+                       if w not in candidates]
+    for wallet in candidates:
         if wallet in _evaluating:
             continue
         _evaluating.add(wallet)
