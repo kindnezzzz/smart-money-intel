@@ -92,6 +92,10 @@ async def evaluate_pending(max_wallets=None):
 async def evaluate_wallet(wallet, sol_price):
     d = CONFIG["discovery"]
     swaps = await provider.fetch_wallet_swaps(wallet, limit=d["wallet_history_tx_limit"])
+    return await asyncio.to_thread(_persist_evaluation, wallet, swaps, sol_price)
+
+
+def _persist_evaluation(wallet, swaps, sol_price):
     with SessionLocal() as session:
         row = session.get(Wallet, wallet)
         if not row:

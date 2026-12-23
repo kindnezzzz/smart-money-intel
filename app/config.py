@@ -75,7 +75,7 @@ DEFAULTS = {
         "max_generation_depth": 3,
         "max_children_per_wallet": 20,
         "max_children_per_token": 40,
-        "wallets_evaluated_per_cycle": 10,
+        "wallets_evaluated_per_cycle": 3,
         "wallet_history_tx_limit": 100,
         "early_buyers_per_token_cycle": 30,
         "min_buy_amount_sol": 0.05,
@@ -84,7 +84,7 @@ DEFAULTS = {
     "scanner_intervals_seconds": {
         "new_tokens": 60,
         "trade_feed": 20,
-        "evaluation": 60,
+        "evaluation": 150,
         "recursive": 600,
         "price_refresh": 45,
         "decay": 3600,
