@@ -3,6 +3,7 @@ import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
+import asyncio
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -255,11 +256,14 @@ async def logs_page(request: Request):
         "rows": rows, "entity": "logs", "filters": "", "search": "", "loops": scanner_health()})
 
 
+_backfill_task = None
+
+
 @app.post("/admin/backfill")
 async def start_backfill():
     """One-time rebuild: refetch wallet history with the fixed swap parser and rescore."""
-    import asyncio
-    asyncio.get_event_loop().create_task(discovery.backfill_all())
+    global _backfill_task
+    _backfill_task = asyncio.create_task(discovery.backfill_all())
     return {"started": True, "status": discovery.backfill_status()}
 
 

@@ -226,6 +226,9 @@ def backfill_status():
     return dict(_backfill_status)
 
 
+_backfill_task = None
+
+
 async def backfill_all():
     """Rebuild every wallet's history with real SOL legs, then rescore."""
     import time as _time
@@ -233,12 +236,18 @@ async def backfill_all():
     global _backfill_status
     if _backfill_status["running"]:
         return _backfill_status
+    log("backfill", "backfill starting", "info")
     _backfill_status.update({"running": True, "done": 0, "total": 0, "errors": 0,
                              "wallets_with_trips": 0, "started": now().isoformat(),
                              "finished": None})
-    sol_price = await _ds.sol_price() or 0.0
+    try:
+        sol_price = await _ds.sol_price() or 0.0
+    except Exception as exc:
+        log("backfill", f"sol_price failed, using 0: {exc}", "warn")
+        sol_price = 0.0
     with SessionLocal() as session:
         addrs = [a for (a,) in session.query(Wallet.address).all()]
+    log("backfill", f"{len(addrs)} wallets queued", "info")
     _backfill_status["total"] = len(addrs)
     limit = CONFIG["discovery"]["wallet_history_tx_limit"]
     for i, addr in enumerate(addrs):
