@@ -104,14 +104,16 @@ def _swaps_from_tx(tx, wallet, ts):
 
 
 async def wallet_swaps(wallet, limit=100):
+    """Returns swaps, [] when Helius answered cleanly with none, or None when
+    the call failed (caller may fall back to public RPC)."""
     if not KEY:
-        return []
+        return None
     t0 = time.monotonic()
     r = await client.get(f"{BASE}/addresses/{wallet}/transactions", params={"api-key": KEY, "limit": min(limit, 100)})
     if not r or r.status_code != 200:
         log.warning("helius %s: HTTP %s after %.1fs", wallet[:8],
                     getattr(r, "status_code", None), time.monotonic() - t0)
-        return []
+        return None
     out = []
     for tx in r.json():
         ts = datetime.fromtimestamp(tx.get("timestamp", 0), tz=timezone.utc).replace(tzinfo=None) if tx.get("timestamp") else None

@@ -257,31 +257,44 @@ async def backfill_all():
     limit = CONFIG["discovery"]["wallet_history_tx_limit"]
     t_run = time.monotonic()
     slow_worst = 0.0
-    for i, addr in enumerate(addrs):
-        t0 = time.monotonic()
-        try:
+
+    def _do_one(addr):
+        async def _inner():
+            t0 = time.monotonic()
+            nonlocal slow_worst
+            swaps = []
             try:
-                swaps = await asyncio.wait_for(provider.fetch_wallet_swaps(addr, limit=limit), timeout=150)
-            except asyncio.TimeoutError:
-                swaps = []
-                log("backfill", f"{addr[:8]}: fetch timed out after 150s", "warn")
-            with SessionLocal() as session:
-                session.query(Transaction).filter(Transaction.wallet == addr,
-                                                  Transaction.source == "history").delete()
-                session.commit()
-            await asyncio.wait_for(asyncio.to_thread(_persist_evaluation, addr, swaps, sol_price),
-                                   timeout=180)
-            if swaps:
-                _backfill_status["wallets_with_trips"] += 1
-        except Exception as exc:
-            _backfill_status["errors"] += 1
-            log("backfill", f"{addr[:8]}: {exc}", "warn")
-        _backfill_status["done"] = i + 1
-        took = time.monotonic() - t0
-        slow_worst = max(slow_worst, took)
-        if (i + 1) % 25 == 0:
-            rate = (time.monotonic() - t_run) / (i + 1)
-            log("backfill", f"progress {i + 1}/{len(addrs)} avg {rate:.1f}s/wallet worst {slow_worst:.1f}s "
+                try:
+                    swaps = await asyncio.wait_for(provider.fetch_wallet_swaps(addr, limit=limit), timeout=150)
+                except asyncio.TimeoutError:
+                    swaps = []
+                    log("backfill", f"{addr[:8]}: fetch timed out after 150s", "warn")
+                with SessionLocal() as session:
+                    session.query(Transaction).filter(Transaction.wallet == addr,
+                                                      Transaction.source == "history").delete()
+                    session.commit()
+                await asyncio.wait_for(asyncio.to_thread(_persist_evaluation, addr, swaps or [], sol_price),
+                                       timeout=180)
+                if swaps:
+                    _backfill_status["wallets_with_trips"] += 1
+            except Exception as exc:
+                _backfill_status["errors"] += 1
+                log("backfill", f"{addr[:8]}: {exc}", "warn")
+            finally:
+                took = time.monotonic() - t0
+                if took > slow_worst:
+                    slow_worst = took
+        return _inner
+
+    BATCH = 5
+    done_total = 0
+    for start in range(0, len(addrs), BATCH):
+        chunk = addrs[start:start + BATCH]
+        await asyncio.gather(*[_do_one(a)() for a in chunk])
+        done_total += len(chunk)
+        if done_total % 25 < BATCH:
+            rate = (time.monotonic() - t_run) / max(done_total, 1)
+            log("backfill", f"progress {done_total}/{len(addrs)} avg {rate:.1f}s/wallet worst {slow_worst:.1f}s "
                             f"errors {_backfill_status['errors']}")
     _backfill_status["running"] = False
     _backfill_status["finished"] = now().isoformat()

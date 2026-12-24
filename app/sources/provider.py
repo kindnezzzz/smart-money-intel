@@ -20,10 +20,10 @@ async def fetch_wallet_swaps(wallet, limit=60):
             swaps = await asyncio.wait_for(helius.wallet_swaps(wallet, limit=limit), timeout=90)
         except asyncio.TimeoutError:
             log.warning("helius %s: timed out after 90s", wallet[:8])
-            swaps = []
-        if swaps:
+            swaps = None
+        if swaps is not None:
             return swaps
-        log.warning("helius %s: no swaps in %.1fs, falling back to public RPC (capped)",
+        log.warning("helius %s: failed in %.1fs, falling back to public RPC (capped)",
                     wallet[:8], time.monotonic() - t0)
     try:
         return await asyncio.wait_for(solana_rpc.wallet_swaps(wallet, limit=min(limit, 40)), timeout=75)
