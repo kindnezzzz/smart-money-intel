@@ -260,11 +260,12 @@ _backfill_task = None
 
 
 @app.post("/admin/backfill")
-async def start_backfill():
-    """One-time rebuild: refetch wallet history with the fixed swap parser and rescore."""
+async def start_backfill(resume: bool = False):
+    """One-time rebuild: refetch wallet history with the fixed swap parser and rescore.
+    resume=true continues the last run, skipping wallets already rebuilt."""
     global _backfill_task
-    _backfill_task = asyncio.create_task(discovery.backfill_all())
-    return {"started": True, "status": discovery.backfill_status()}
+    _backfill_task = asyncio.create_task(discovery.backfill_all(resume=resume))
+    return {"started": True, "resume": resume, "status": discovery.backfill_status()}
 
 
 

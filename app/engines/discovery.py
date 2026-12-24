@@ -232,18 +232,22 @@ def backfill_status():
 
 
 _backfill_task = None
+_backfill_last_started = None
 
 
-async def backfill_all():
-    """Rebuild every wallet's history with real SOL legs, then rescore."""
+async def backfill_all(resume: bool = False):
+    """Rebuild every wallet's history with real SOL legs, then rescore.
+    resume=True skips wallets already rebuilt since the last start, so a run
+    killed by a deploy or restart picks up where it left off."""
     import time as _time
     from app.sources import dexscreener as _ds
-    global _backfill_status
+    global _backfill_status, _backfill_last_started
     if _backfill_status["running"]:
         return _backfill_status
-    log("backfill", "backfill starting", "info")
+    log("backfill", f"backfill starting (resume={resume})", "info")
+    _backfill_last_started = now().isoformat()
     _backfill_status.update({"running": True, "done": 0, "total": 0, "errors": 0,
-                             "wallets_with_trips": 0, "started": now().isoformat(),
+                             "wallets_with_trips": 0, "started": _backfill_last_started,
                              "finished": None})
     try:
         sol_price = await _ds.sol_price() or 0.0
@@ -251,7 +255,12 @@ async def backfill_all():
         log("backfill", f"sol_price failed, using 0: {exc}", "warn")
         sol_price = 0.0
     with SessionLocal() as session:
-        addrs = [a for (a,) in session.query(Wallet.address).all()]
+        q = session.query(Wallet.address)
+        if resume and _backfill_last_started:
+            cutoff = datetime.fromisoformat(_backfill_last_started)
+            q = q.filter(or_(Wallet.last_evaluated == None,  # noqa: E711
+                             Wallet.last_evaluated < cutoff))
+        addrs = [a for (a,) in q.all()]
     log("backfill", f"{len(addrs)} wallets queued", "info")
     _backfill_status["total"] = len(addrs)
     limit = CONFIG["discovery"]["wallet_history_tx_limit"]
@@ -286,12 +295,13 @@ async def backfill_all():
                     slow_worst = took
         return _inner
 
-    BATCH = 5
+    BATCH = 3
     done_total = 0
     for start in range(0, len(addrs), BATCH):
         chunk = addrs[start:start + BATCH]
         await asyncio.gather(*[_do_one(a)() for a in chunk])
         done_total += len(chunk)
+        _backfill_status["done"] = done_total
         if done_total % 25 < BATCH:
             rate = (time.monotonic() - t_run) / max(done_total, 1)
             log("backfill", f"progress {done_total}/{len(addrs)} avg {rate:.1f}s/wallet worst {slow_worst:.1f}s "
