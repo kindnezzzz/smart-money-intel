@@ -24,10 +24,16 @@ def _raw(t):
 
 
 def _raw_amt(entry):
-    """rawAmount + decimals from a swap-event token leg -> UI amount."""
-    raw = float(entry.get("rawAmount") or 0)
-    dec = int(entry.get("decimals") or 0)
-    return raw / (10 ** dec) if dec else raw
+    """Swap-event token leg -> UI amount. Helius nests the raw figure in
+    rawTokenAmount {tokenAmount, decimals}; some responses also carry a flat
+    rawAmount/decimals pair, so try both."""
+    raw = entry.get("rawTokenAmount") or {}
+    amt = float(raw.get("tokenAmount") or 0)
+    dec = int(raw.get("decimals") or 0)
+    if not amt:
+        amt = float(entry.get("rawAmount") or 0)
+        dec = int(entry.get("decimals") or 0)
+    return amt / (10 ** dec) if dec else amt
 
 
 def _swaps_from_tx(tx, wallet, ts):

@@ -102,8 +102,12 @@ def _persist_evaluation(wallet, swaps, sol_price):
         if not row:
             return None
         births = {}
+        mints = list({swap["mint"] for swap in swaps if swap.get("mint")})
+        toks = {}
+        if mints:
+            toks = {t.address: t for t in session.query(Token).filter(Token.address.in_(mints)).all()}
         for swap in swaps:
-            tok = session.get(Token, swap["mint"])
+            tok = toks.get(swap["mint"])
             if tok and tok.created_at:
                 births[swap["mint"]] = _epoch(tok.created_at)
         now_ts = now().timestamp()
