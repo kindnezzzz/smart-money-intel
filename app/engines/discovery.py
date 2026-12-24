@@ -257,63 +257,70 @@ async def backfill_all(resume: bool = False):
                              "wallets_with_trips": 0, "started": _backfill_last_started,
                              "finished": None})
     try:
-        sol_price = await _ds.sol_price() or 0.0
-    except Exception as exc:
-        log("backfill", f"sol_price failed, using 0: {exc}", "warn")
-        sol_price = 0.0
-    with SessionLocal() as session:
-        q = session.query(Wallet.address)
-        if resume:
-            cutoff = now() - timedelta(hours=6)
-            q = q.filter(or_(Wallet.last_evaluated == None,  # noqa: E711
-                             Wallet.last_evaluated < cutoff))
-        addrs = [a for (a,) in q.all()]
-    log("backfill", f"{len(addrs)} wallets queued", "info")
-    _backfill_status["total"] = len(addrs)
-    limit = CONFIG["discovery"]["wallet_history_tx_limit"]
-    t_run = time.monotonic()
-    slow_worst = 0.0
+        try:
+            sol_price = await _ds.sol_price() or 0.0
+        except Exception as exc:
+            log("backfill", f"sol_price failed, using 0: {exc}", "warn")
+            sol_price = 0.0
+        with SessionLocal() as session:
+            q = session.query(Wallet.address)
+            if resume:
+                cutoff = now() - timedelta(hours=6)
+                q = q.filter(or_(Wallet.last_evaluated == None,  # noqa: E711
+                                 Wallet.last_evaluated < cutoff))
+            addrs = [a for (a,) in q.all()]
+        log("backfill", f"{len(addrs)} wallets queued", "info")
+        _backfill_status["total"] = len(addrs)
+        limit = CONFIG["discovery"]["wallet_history_tx_limit"]
+        t_run = time.monotonic()
+        slow_worst = 0.0
 
-    def _do_one(addr):
-        async def _inner():
-            t0 = time.monotonic()
-            nonlocal slow_worst
-            swaps = []
-            try:
+        def _do_one(addr):
+            async def _inner():
+                t0 = time.monotonic()
+                nonlocal slow_worst
+                swaps = []
                 try:
-                    swaps = await asyncio.wait_for(provider.fetch_wallet_swaps(addr, limit=limit), timeout=150)
-                except asyncio.TimeoutError:
-                    swaps = []
-                    log("backfill", f"{addr[:8]}: fetch timed out after 150s", "warn")
-                with SessionLocal() as session:
-                    session.query(Transaction).filter(Transaction.wallet == addr,
-                                                      Transaction.source == "history").delete()
-                    session.commit()
-                await asyncio.wait_for(asyncio.to_thread(_persist_evaluation, addr, swaps or [], sol_price),
-                                       timeout=180)
-                if swaps:
-                    _backfill_status["wallets_with_trips"] += 1
-            except Exception as exc:
-                _backfill_status["errors"] += 1
-                log("backfill", f"{addr[:8]}: {exc}", "warn")
-            finally:
-                took = time.monotonic() - t0
-                if took > slow_worst:
-                    slow_worst = took
-        return _inner
+                    try:
+                        swaps = await asyncio.wait_for(provider.fetch_wallet_swaps(addr, limit=limit), timeout=150)
+                    except asyncio.TimeoutError:
+                        swaps = []
+                        log("backfill", f"{addr[:8]}: fetch timed out after 150s", "warn")
+                    with SessionLocal() as session:
+                        session.query(Transaction).filter(Transaction.wallet == addr,
+                                                          Transaction.source == "history").delete()
+                        session.commit()
+                    await asyncio.wait_for(asyncio.to_thread(_persist_evaluation, addr, swaps or [], sol_price),
+                                           timeout=180)
+                    if swaps:
+                        _backfill_status["wallets_with_trips"] += 1
+                except Exception as exc:
+                    _backfill_status["errors"] += 1
+                    log("backfill", f"{addr[:8]}: {exc}", "warn")
+                finally:
+                    took = time.monotonic() - t0
+                    if took > slow_worst:
+                        slow_worst = took
+            return _inner
 
-    BATCH = 3
-    done_total = 0
-    for start in range(0, len(addrs), BATCH):
-        chunk = addrs[start:start + BATCH]
-        await asyncio.gather(*[_do_one(a)() for a in chunk])
-        done_total += len(chunk)
-        _backfill_status["done"] = done_total
-        if done_total % 25 < BATCH:
-            rate = (time.monotonic() - t_run) / max(done_total, 1)
-            log("backfill", f"progress {done_total}/{len(addrs)} avg {rate:.1f}s/wallet worst {slow_worst:.1f}s "
-                            f"errors {_backfill_status['errors']}")
-    _backfill_status["running"] = False
-    _backfill_status["finished"] = now().isoformat()
-    log("admin", f"backfill complete: {len(addrs)} wallets, {_backfill_status['errors']} errors")
+        BATCH = 3
+        done_total = 0
+        for start in range(0, len(addrs), BATCH):
+            chunk = addrs[start:start + BATCH]
+            await asyncio.gather(*[_do_one(a)() for a in chunk])
+            done_total += len(chunk)
+            _backfill_status["done"] = done_total
+            if done_total % 25 < BATCH:
+                rate = (time.monotonic() - t_run) / max(done_total, 1)
+                log("backfill", f"progress {done_total}/{len(addrs)} avg {rate:.1f}s/wallet worst {slow_worst:.1f}s "
+                                f"errors {_backfill_status['errors']}")
+        _backfill_status["running"] = False
+        _backfill_status["finished"] = now().isoformat()
+        log("admin", f"backfill complete: {len(addrs)} wallets, {_backfill_status['errors']} errors")
+    except Exception as exc:
+        _backfill_status["running"] = False
+        _backfill_status["finished"] = now().isoformat()
+        _backfill_status["errors"] += 1
+        log("backfill", f"backfill crashed: {type(exc).__name__}: {exc}", "warn")
+        raise
     return _backfill_status
