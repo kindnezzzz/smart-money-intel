@@ -57,6 +57,8 @@ def _db_pending_candidates(limit):
 
 
 async def evaluate_pending(max_wallets=None):
+    if _backfill_status.get("running"):
+        return []
     d = CONFIG["discovery"]
     max_wallets = max_wallets or d["wallets_evaluated_per_cycle"]
     sol_price = await dexscreener.sol_price()
@@ -227,6 +229,10 @@ _backfill_status = {"running": False, "done": 0, "total": 0, "started": None, "f
                     "errors": 0, "wallets_with_trips": 0}
 
 
+def backfill_active():
+    return bool(_backfill_status.get("running"))
+
+
 def backfill_status():
     return dict(_backfill_status)
 
@@ -237,9 +243,10 @@ _backfill_last_started = None
 
 async def backfill_all(resume: bool = False):
     """Rebuild every wallet's history with real SOL legs, then rescore.
-    resume=True skips wallets already rebuilt since the last start, so a run
-    killed by a deploy or restart picks up where it left off."""
+    resume=True skips wallets evaluated in the last 6 hours, so a run killed
+    by a deploy or restart picks up where it left off."""
     import time as _time
+    from datetime import timedelta
     from app.sources import dexscreener as _ds
     global _backfill_status, _backfill_last_started
     if _backfill_status["running"]:
@@ -256,8 +263,8 @@ async def backfill_all(resume: bool = False):
         sol_price = 0.0
     with SessionLocal() as session:
         q = session.query(Wallet.address)
-        if resume and _backfill_last_started:
-            cutoff = datetime.fromisoformat(_backfill_last_started)
+        if resume:
+            cutoff = now() - timedelta(hours=6)
             q = q.filter(or_(Wallet.last_evaluated == None,  # noqa: E711
                              Wallet.last_evaluated < cutoff))
         addrs = [a for (a,) in q.all()]

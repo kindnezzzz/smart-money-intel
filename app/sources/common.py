@@ -26,7 +26,8 @@ class RateLimitedClient:
             try:
                 r = await self.client.get(url, **kw)
                 if r.status_code in (429, 500, 502, 503, 520):
-                    await asyncio.sleep(1.5 * (attempt + 1))
+                    backoff = 4.0 * (attempt + 1) if r.status_code == 429 else 1.5 * (attempt + 1)
+                    await asyncio.sleep(backoff)
                     continue
                 return r
             except httpx.HTTPError:

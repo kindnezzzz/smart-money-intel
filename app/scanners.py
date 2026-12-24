@@ -125,6 +125,9 @@ async def job_price_refresh():
 async def job_wallet_monitor():
     """Rotate over qualified wallets: pull their newest transactions, record them,
     then run the accumulation detector."""
+    if discovery.backfill_active():
+        heartbeat("wallet_monitor")
+        return
     monitor_batch = 8
     with SessionLocal() as session:
         wallets = (session.query(Wallet)
