@@ -267,6 +267,35 @@ async def start_backfill():
     return {"started": True, "status": discovery.backfill_status()}
 
 
+
+
+@app.get("/admin/helius_probe")
+async def helius_probe(wallet: str = "3wySUKHiD15kUD7sunNe1FQpogv2FK7Tw7TzSJyC9Ft8", limit: int = 100):
+    """Times a direct Helius wallet fetch so slowness or failures show up as data."""
+    import time as _time
+    from app.sources import helius as helius_mod
+    if not helius_mod.KEY:
+        return {"helius": False}
+    t0 = _time.monotonic()
+    r = await helius_mod.client.get(
+        f"{helius_mod.BASE}/addresses/{wallet}/transactions",
+        params={"api-key": helius_mod.KEY, "limit": min(limit, 100)})
+    t1 = _time.monotonic()
+    count = 0
+    swaps = 0
+    if r is not None and r.status_code == 200:
+        try:
+            txs = r.json()
+            count = len(txs)
+            for tx in txs:
+                swaps += len(helius_mod._swaps_from_tx(tx, wallet, None))
+        except Exception as exc:
+            return {"helius": True, "status": r.status_code, "fetch_s": round(t1 - t0, 1),
+                    "parse_error": str(exc)[:200]}
+    return {"helius": True, "status": getattr(r, "status_code", None), "fetch_s": round(t1 - t0, 1),
+            "txs": count, "swaps": swaps}
+
+
 @app.get("/admin/backfill_status")
 async def backfill_status():
     return discovery.backfill_status()
