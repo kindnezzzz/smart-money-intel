@@ -283,17 +283,35 @@ async def helius_probe(wallet: str = "3wySUKHiD15kUD7sunNe1FQpogv2FK7Tw7TzSJyC9F
     t1 = _time.monotonic()
     count = 0
     swaps = 0
+    sample = []
     if r is not None and r.status_code == 200:
         try:
             txs = r.json()
             count = len(txs)
             for tx in txs:
                 swaps += len(helius_mod._swaps_from_tx(tx, wallet, None))
+            for tx in txs[:3]:
+                ev = (tx.get("events") or {})
+                swap = ev.get("swap") or {}
+                sample.append({
+                    "type": tx.get("type"),
+                    "has_swap_event": bool(swap),
+                    "nativeInput": swap.get("nativeInput"),
+                    "nativeOutput": swap.get("nativeOutput"),
+                    "tokenInputs": [(t.get("mint", "")[:6], t.get("rawAmount"), t.get("decimals"))
+                                    for t in (swap.get("tokenInputs") or [])][:4],
+                    "tokenOutputs": [(t.get("mint", "")[:6], t.get("rawAmount"), t.get("decimals"))
+                                     for t in (swap.get("tokenOutputs") or [])][:4],
+                    "tokenTransferCount": len(tx.get("tokenTransfers") or []),
+                    "firstTokenTransfer": (tx.get("tokenTransfers") or [{}])[0],
+                    "nativeTransferCount": len(tx.get("nativeTransfers") or []),
+                    "eventsKeys": sorted(ev.keys()),
+                })
         except Exception as exc:
             return {"helius": True, "status": r.status_code, "fetch_s": round(t1 - t0, 1),
                     "parse_error": str(exc)[:200]}
     return {"helius": True, "status": getattr(r, "status_code", None), "fetch_s": round(t1 - t0, 1),
-            "txs": count, "swaps": swaps}
+            "txs": count, "swaps": swaps, "sample": sample}
 
 
 @app.get("/admin/backfill_status")
